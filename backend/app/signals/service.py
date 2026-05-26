@@ -1,12 +1,15 @@
 import hashlib
+import logging
 from datetime import datetime, timedelta
 
 from sqlalchemy.orm import Session, joinedload
 
+from app.core.config import settings
 from app.parser.normalizer import normalize_text_for_hash
 from app.signals.models import Signal
 
 RECENT_DUPLICATE_WINDOW = timedelta(minutes=15)
+logger = logging.getLogger(__name__)
 
 
 def normalized_signal_hash(raw_text: str) -> str:
@@ -19,6 +22,26 @@ def build_duplicate_key(
 ) -> str:
     digest = normalized_signal_hash(raw_text)
     return f"{user_id}:{telegram_chat_id}:{telegram_message_id}:{digest}"
+
+
+def build_content_idempotency_key(signal: Signal) -> str | None:
+    if not signal.duplicate_key:
+        return None
+    return f"signalflow:idempotency:{signal.duplicate_key}"
+
+
+def claim_signal_idempotency(signal: Signal) -> bool:
+    key = build_content_idempotency_key(signal)
+    if not key:
+        return True
+    try:
+        import redis
+
+        client = redis.Redis.from_url(settings.redis_url)
+        return bool(client.set(key, str(signal.id), nx=True, ex=settings.signal_idempotency_ttl_seconds))
+    except Exception as exc:
+        logger.info("Redis idempotency skipped: %s", exc)
+        return True
 
 
 def find_duplicate_signal(db: Session, signal: Signal) -> Signal | None:

@@ -31,6 +31,8 @@ export type TelegramSource = {
   webhook_url: string;
   chat_id: string | null;
   chat_title: string | null;
+  allowed_chat_ids: string[];
+  allow_unknown_chats: boolean;
   status: string;
   created_at: string;
   updated_at: string;

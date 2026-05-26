@@ -58,6 +58,11 @@ export const api = {
   pause: () => request<RiskSettings>("/api/settings/copying/pause", { method: "POST" }),
   resume: () => request<RiskSettings>("/api/settings/copying/resume", { method: "POST" }),
   telegramSource: () => request<TelegramSource>("/api/telegram/source"),
+  updateTelegramSource: (payload: Pick<TelegramSource, "allowed_chat_ids" | "allow_unknown_chats">) =>
+    request<TelegramSource>("/api/telegram/source", {
+      method: "PUT",
+      body: JSON.stringify(payload)
+    }),
   regenerateTelegramSecret: () =>
     request<TelegramSource>("/api/telegram/source/regenerate-secret", { method: "POST" }),
   sendTestMessage: (text: string) =>
@@ -88,4 +93,3 @@ export const api = {
       body: JSON.stringify(payload)
     })
 };
-

@@ -38,6 +38,10 @@ class Settings(BaseSettings):
     process_signals_inline: bool = Field(default=False, alias="PROCESS_SIGNALS_INLINE")
     auto_create_tables: bool = Field(default=False, alias="AUTO_CREATE_TABLES")
     cors_origins: str = Field(default="http://localhost:3001", alias="CORS_ORIGINS")
+    signal_idempotency_ttl_seconds: int = Field(
+        default=15 * 60, alias="SIGNAL_IDEMPOTENCY_TTL_SECONDS"
+    )
+    rate_limit_per_minute: int = Field(default=120, alias="RATE_LIMIT_PER_MINUTE")
 
     model_config = SettingsConfigDict(env_file=".env", extra="ignore", populate_by_name=True)
 

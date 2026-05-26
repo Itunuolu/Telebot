@@ -97,8 +97,9 @@ export default function RiskSettingsPage() {
         action={data ? <StatusBadge status={data.copying_enabled ? "active" : "paused"} /> : null}
       />
       <Card className="mb-6 border-amber-200 bg-amber-50">
-        <CardContent className="p-4 text-sm text-amber-800">
-          SignalFlow starts in mock mode. Real broker execution remains disabled unless the backend feature flag is explicitly changed.
+        <CardContent className="space-y-2 p-4 text-sm text-amber-900">
+          <p>SignalFlow starts in mock mode. Real broker execution remains disabled unless the backend feature flag is explicitly changed.</p>
+          <p>Trading automation can lose money. SignalFlow does not guarantee profit, fills, latency, or slippage outcomes. Users are responsible for their risk settings and should test real broker integrations in demo accounts only.</p>
         </CardContent>
       </Card>
       {form ? (
@@ -178,4 +179,3 @@ function Checkbox({ label, checked, onChange }: { label: string; checked: boolea
     </label>
   );
 }
-

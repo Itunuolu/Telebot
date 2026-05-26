@@ -9,6 +9,8 @@ class TelegramSourceRead(BaseModel):
     webhook_url: str
     chat_id: str | None = None
     chat_title: str | None = None
+    allowed_chat_ids: list[str]
+    allow_unknown_chats: bool
     status: str
     created_at: datetime
     updated_at: datetime
@@ -26,3 +28,7 @@ class TelegramTestMessageResponse(BaseModel):
     signal_id: int
     status: str
 
+
+class TelegramSourceUpdate(BaseModel):
+    allowed_chat_ids: list[str] | None = None
+    allow_unknown_chats: bool | None = None

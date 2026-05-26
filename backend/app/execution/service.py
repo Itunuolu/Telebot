@@ -14,7 +14,7 @@ from app.parser.signal_parser import ParsedSignal, parse_signal
 from app.risk.engine import calculate_lot_size, validate_signal
 from app.settings.service import get_or_create_risk_settings
 from app.signals.models import Signal
-from app.signals.service import build_duplicate_key, find_duplicate_signal
+from app.signals.service import build_duplicate_key, claim_signal_idempotency, find_duplicate_signal
 from app.trades.models import Trade
 from app.trades.service import get_latest_open_trade, mark_trade_closed
 from app.trading_accounts.service import get_active_trading_account
@@ -131,7 +131,12 @@ def process_signal(db: Session, signal_id: int) -> Signal:
     )
     db.flush()
 
-    duplicate = find_duplicate_signal(db, signal)
+    redis_claimed = claim_signal_idempotency(signal)
+    duplicate = None if not redis_claimed else find_duplicate_signal(db, signal)
+    if not redis_claimed:
+        duplicate_reason = "Duplicate detected by Redis idempotency"
+    else:
+        duplicate_reason = f"Duplicate of signal {duplicate.id}" if duplicate else None
     if duplicate:
         add_execution_log(
             db,
@@ -139,7 +144,16 @@ def process_signal(db: Session, signal_id: int) -> Signal:
             signal_id=signal.id,
             step="duplicate_detected",
             status="rejected",
-            message=f"Duplicate of signal {duplicate.id}",
+            message=duplicate_reason or "Duplicate signal detected",
+        )
+    elif not redis_claimed:
+        add_execution_log(
+            db,
+            user_id=signal.user_id,
+            signal_id=signal.id,
+            step="duplicate_detected",
+            status="rejected",
+            message=duplicate_reason,
         )
 
     if signal.is_edit and parsed.intent != "modify_trade":
@@ -156,7 +170,7 @@ def process_signal(db: Session, signal_id: int) -> Signal:
         parsed=parsed,
         risk_settings=risk_settings,
         account=account,
-        is_duplicate=duplicate is not None,
+        is_duplicate=(duplicate is not None or not redis_claimed),
     )
     signal.validation_completed_at = datetime.utcnow()
     if not validation.accepted:

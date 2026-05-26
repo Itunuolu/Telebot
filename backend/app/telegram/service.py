@@ -51,6 +51,8 @@ def serialize_source(source: TelegramSource) -> dict:
         "webhook_url": build_webhook_url(source.source_secret),
         "chat_id": source.chat_id,
         "chat_title": source.chat_title,
+        "allowed_chat_ids": source.allowed_chat_ids or [],
+        "allow_unknown_chats": source.allow_unknown_chats,
         "status": source.status,
         "created_at": source.created_at,
         "updated_at": source.updated_at,
@@ -60,6 +62,23 @@ def serialize_source(source: TelegramSource) -> dict:
 def regenerate_source_secret(db: Session, user_id: int) -> TelegramSource:
     source = get_or_create_source(db, user_id)
     source.source_secret = generate_source_secret()
+    db.commit()
+    db.refresh(source)
+    return source
+
+
+def update_source_security(
+    db: Session,
+    user_id: int,
+    *,
+    allowed_chat_ids: list[str] | None,
+    allow_unknown_chats: bool | None,
+) -> TelegramSource:
+    source = get_or_create_source(db, user_id)
+    if allowed_chat_ids is not None:
+        source.allowed_chat_ids = [str(chat_id).strip() for chat_id in allowed_chat_ids if str(chat_id).strip()]
+    if allow_unknown_chats is not None:
+        source.allow_unknown_chats = allow_unknown_chats
     db.commit()
     db.refresh(source)
     return source
@@ -83,6 +102,49 @@ def extract_message(update: dict[str, Any]) -> dict[str, Any] | None:
                 "timestamp": message.get("edit_date") or message.get("date"),
             }
     return None
+
+
+def is_chat_allowed(source: TelegramSource, chat_id: str) -> bool:
+    allowed_chat_ids = source.allowed_chat_ids or []
+    if chat_id in allowed_chat_ids:
+        return True
+    if source.allow_unknown_chats and not allowed_chat_ids:
+        return True
+    return False
+
+
+def reject_untrusted_chat(
+    db: Session,
+    source: TelegramSource,
+    update: dict[str, Any],
+    extracted: dict[str, Any],
+) -> Signal:
+    signal = Signal(
+        user_id=source.user_id,
+        telegram_source_id=source.id,
+        telegram_message_id=extracted["message_id"],
+        telegram_chat_id=extracted["chat_id"],
+        raw_text=extracted["text"],
+        raw_update=update,
+        status="rejected",
+        rejection_reason="telegram_chat_not_allowed",
+        is_edit=extracted["is_edit"],
+        webhook_received_at=datetime.utcnow(),
+    )
+    db.add(signal)
+    db.flush()
+    add_execution_log(
+        db,
+        user_id=source.user_id,
+        signal_id=signal.id,
+        step="source_allowlist_rejected",
+        status="rejected",
+        message="Telegram chat is not in the source allowlist",
+        metadata={"telegram_chat_id": extracted["chat_id"], "chat_title": extracted["chat_title"]},
+    )
+    db.commit()
+    db.refresh(signal)
+    return signal
 
 
 def enqueue_processing(signal_id: int, db: Session | None = None) -> None:
@@ -224,6 +286,9 @@ async def ingest_telegram_update_hot_path(
     if extracted is None:
         return None
 
+    if not is_chat_allowed(source, extracted["chat_id"]):
+        return reject_untrusted_chat(db, source, update, extracted)
+
     source.chat_id = extracted["chat_id"]
     source.chat_title = extracted["chat_title"]
     payload = HotPathSignalRequest(
@@ -242,6 +307,9 @@ def ingest_telegram_update(db: Session, source: TelegramSource, update: dict[str
     extracted = extract_message(update)
     if extracted is None:
         return None
+
+    if not is_chat_allowed(source, extracted["chat_id"]):
+        return reject_untrusted_chat(db, source, update, extracted)
 
     source.chat_id = extracted["chat_id"]
     source.chat_title = extracted["chat_title"]

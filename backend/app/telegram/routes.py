@@ -5,6 +5,7 @@ from app.core.database import get_db
 from app.core.security import get_current_user
 from app.telegram.schemas import (
     TelegramSourceRead,
+    TelegramSourceUpdate,
     TelegramTestMessageRequest,
     TelegramTestMessageResponse,
 )
@@ -17,6 +18,7 @@ from app.telegram.service import (
     ingest_telegram_update,
     regenerate_source_secret,
     serialize_source,
+    update_source_security,
 )
 from app.telegram.verifier import verify_optional_telegram_header
 from app.users.models import User
@@ -42,6 +44,21 @@ async def telegram_webhook(source_secret: str, request: Request, db: Session = D
 @router.get("/source", response_model=TelegramSourceRead)
 def get_source(current_user: User = Depends(get_current_user), db: Session = Depends(get_db)):
     source = get_or_create_source(db, current_user.id)
+    return serialize_source(source)
+
+
+@router.put("/source", response_model=TelegramSourceRead)
+def update_source(
+    payload: TelegramSourceUpdate,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    source = update_source_security(
+        db,
+        current_user.id,
+        allowed_chat_ids=payload.allowed_chat_ids,
+        allow_unknown_chats=payload.allow_unknown_chats,
+    )
     return serialize_source(source)
 
 

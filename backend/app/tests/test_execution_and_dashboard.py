@@ -51,3 +51,10 @@ def test_dashboard_summary_returns_metrics(authed_client):
     assert body["copied_trades"] == 1
     assert body["execution_mode"] == "MOCK"
 
+
+def test_metrics_endpoint_exposes_core_counters(client):
+    response = client.get("/metrics")
+
+    assert response.status_code == 200
+    assert "signalflow_signals_total" in response.text
+    assert "signalflow_trades_failed_total" in response.text

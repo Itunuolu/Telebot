@@ -6,6 +6,7 @@ from app.core.config import settings
 from app.core.database import Base, engine
 from app.core.logging import configure_logging
 from app.dashboard.routes import router as dashboard_router
+from app.observability.routes import router as observability_router
 from app.settings.routes import router as settings_router
 from app.signals.routes import router as signals_router
 from app.telegram.routes import router as telegram_router
@@ -14,6 +15,7 @@ from app.trading_accounts.routes import router as trading_account_router
 
 # Import models so SQLAlchemy metadata and Alembic autogenerate see them.
 from app.core import models as orm_models  # noqa: F401
+from app.core.rate_limit import RateLimitMiddleware
 
 
 configure_logging()
@@ -31,6 +33,8 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
+app.add_middleware(RateLimitMiddleware, limit_per_minute=settings.rate_limit_per_minute)
 
 
 @app.on_event("startup")
@@ -51,3 +55,4 @@ app.include_router(signals_router)
 app.include_router(trades_router)
 app.include_router(dashboard_router)
 app.include_router(trading_account_router)
+app.include_router(observability_router)

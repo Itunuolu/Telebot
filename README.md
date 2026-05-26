@@ -164,6 +164,10 @@ The backend includes `MetaApiExecutionAdapter` as a future adapter boundary. Bro
 
 Risk validation already blocks real execution when `ENABLE_REAL_EXECUTION=false`.
 
+## Staging And Production Hardening
+
+See `docs/staging-deployment.md` for the staged rollout checklist covering stable HTTPS hosting, secrets, managed Postgres backups, observability, source allowlisting, Redis idempotency, CI/CD, demo-only broker testing, security review, and risk disclaimers.
+
 ## Low-Latency Execution Design
 
 SignalFlow includes a separate Go execution engine under `services/execution-engine`.
