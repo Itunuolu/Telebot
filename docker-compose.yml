@@ -1,0 +1,77 @@
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: signalflow
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d signalflow"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  redis:
+    image: redis:7-alpine
+    ports:
+      - "6379:6379"
+
+  backend:
+    build: ./backend
+    env_file: .env.example
+    environment:
+      DATABASE_URL: postgresql://postgres:postgres@db:5432/signalflow
+      REDIS_URL: redis://redis:6379/0
+      BACKEND_PUBLIC_URL: http://localhost:8000
+      FRONTEND_PUBLIC_URL: http://localhost:3001
+      EXECUTION_ENGINE_URL: http://execution-engine:8080
+      ENABLE_HOT_PATH_EXECUTION: "false"
+      ENABLE_REAL_EXECUTION: "false"
+    ports:
+      - "8000:8000"
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_started
+
+  worker:
+    build: ./backend
+    command: celery -A app.workers.celery_app.celery_app worker --loglevel=INFO
+    env_file: .env.example
+    environment:
+      DATABASE_URL: postgresql://postgres:postgres@db:5432/signalflow
+      REDIS_URL: redis://redis:6379/0
+      ENABLE_REAL_EXECUTION: "false"
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_started
+
+  execution-engine:
+    build: ./services/execution-engine
+    environment:
+      EXECUTION_ENGINE_ADDR: ":8080"
+      ENABLE_REAL_EXECUTION: "false"
+    ports:
+      - "8080:8080"
+    depends_on:
+      redis:
+        condition: service_started
+
+  frontend:
+    build: ./frontend
+    environment:
+      NEXT_PUBLIC_API_URL: http://localhost:8000
+    ports:
+      - "3001:3000"
+    depends_on:
+      - backend
+
+volumes:
+  postgres_data:

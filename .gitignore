@@ -1,0 +1,13 @@
+.env
+*.pyc
+__pycache__/
+.pytest_cache/
+test_signalflow.db
+local_signalflow.db
+
+node_modules/
+.next/
+out/
+dist/
+
+postgres_data/
