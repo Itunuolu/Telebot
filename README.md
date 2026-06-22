@@ -1,4 +1,4 @@
-# SignalFlow
+# Telebot
 
 SignalFlow is a cloud Telegram signal copier MVP. It receives Telegram channel or group messages, parses trading signals into structured JSON, validates them against user risk settings, and sends accepted instructions to a mock execution adapter.
 
